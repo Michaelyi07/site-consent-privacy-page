@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>隐私政策 · 会员空间平台</title>
+  <style>
+    body { font-family: "Microsoft YaHei", sans-serif; margin: 0; background: #f7f8fa; color: #222; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+    header.policy-header { background: #eaf2fb; border: 1px solid #1a5fb4; border-radius: 8px; padding: 16px 20px; margin-bottom: 24px; }
+    header.policy-header h1 { margin: 0 0 8px; font-size: 22px; }
+    .policy-meta { font-size: 15px; }
+    .policy-body p { line-height: 1.8; }
+    .consent-box { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; }
+    .consent-box h2 { font-size: 18px; margin-top: 0; }
+    .notice-list { padding-left: 20px; }
+    .notice-list li { margin: 6px 0; line-height: 1.6; }
+    .actions { margin-top: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    button { padding: 8px 24px; background: #1a5fb4; color: #fff; border: 0; border-radius: 6px; font-size: 15px; cursor: pointer; }
+    #submit-result { font-size: 14px; }
+    .error { color: #c0392b; }
+    .ok { color: #1e7e34; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    {# Fixed header block at the TOP of the page: version number + effective date, from the same source the stale-version check uses #}
+    <header class="policy-header" data-testid="consent-version-header">
+      <h1>{{ page.title }}</h1>
+      <p class="policy-meta">
+        版本号：<span data-testid="policy-version">{{ version }}</span>
+        ｜生效日期：<span data-testid="policy-effective-date">{{ effective_date }}</span>
+      </p>
+    </header>
+
+    <section class="policy-body">
+      {% for para in page.body_markdown.split("\n\n") %}
+      <p>{{ para }}</p>
+      {% endfor %}
+    </section>
+
+    <section class="consent-box" id="consent-form">
+      <h2>预约参观 / 入会申请 — 授权说明</h2>
+      <ul class="notice-list" data-testid="notice-list">
+        {% for item in notice_items %}
+        <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+      <label>
+        <input type="checkbox" id="consent-checkbox" required>
+        我已阅读并同意上述授权说明与《{{ page.title }}》当前版本（{{ version }}）
+      </label>
+      <div class="actions">
+        <select id="subject-type" aria-label="提交类型">
+          {% for st in subject_types %}
+          <option value="{{ st }}">{{ "预约参观" if st == "visit_booking" else "入会申请" }}</option>
+          {% endfor %}
+        </select>
+        <input type="hidden" id="policy-version-input" value="{{ version }}">
+        <button type="button" id="submit-btn" onclick="submitConsent()">提交</button>
+        <span id="submit-result" data-testid="submit-result"></span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    async function submitConsent() {
+      const result = document.getElementById("submit-result");
+      if (!document.getElementById("consent-checkbox").checked) {
+        result.textContent = "请先勾选同意授权说明";
+        result.className = "error";
+        return;
+      }
+      const version = document.getElementById("policy-version-input").value;
+      const subjectType = document.getElementById("subject-type").value;
+      const resp = await fetch("/api/site/" + (subjectType === "visit_booking" ? "visit-bookings" : "membership-applications"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: version })
+      });
+      if (resp.status === 201) {
+        const data = await resp.json();
+        result.textContent = "提交成功，已记录您对版本 " + data.version + " 的同意";
+        result.className = "ok";
+      } else {
+        const err = await resp.json();
+        result.textContent = (err.detail && err.detail.message) || "提交失败";
+        result.className = "error";
+      }
+    }
+  </script>
+</body>
+</html>

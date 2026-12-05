@@ -1,0 +1,7 @@
+.venv/
+evidence/submit_*.py
+solution_text.txt
+evidence/precheck_result_*.json
+evidence/waiter_result_*.json
+__pycache__/
+*.pyc
